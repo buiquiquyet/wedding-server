@@ -13,9 +13,12 @@ const startServer = async () => {
       console.log(`Server running at http://localhost:${PORT}`);
     });
   } catch (error) {
-    console.error("Server startup failed:", error);
-    process.exit(1);
-  }
+  console.error("getGuests error:", error);
+  res.status(500).json({
+    success: false,
+    message: "Không thể lấy danh sách khách mời",
+  });
+}
 };
 
 startServer();
