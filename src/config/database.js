@@ -1,37 +1,40 @@
 const mongoose = require("mongoose");
+const dns = require("node:dns");
 
-let cached = global.mongoose;
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
-}
+let connectionPromise = null;
 
 const connectDB = async () => {
-  if (!process.env.MONGODB_URI) {
-    throw new Error("Thiếu biến môi trường MONGODB_URI");
-  }
+  try {
+    if (mongoose.connection.readyState === 1) {
+      return mongoose.connection;
+    }
 
-  if (cached.conn) {
-    return cached.conn;
-  }
+    if (!connectionPromise) {
+      connectionPromise = mongoose
+        .connect(process.env.MONGODB_URI, {
+          serverSelectionTimeoutMS: 15000,
+        })
+        .then(() => {
+          console.log(
+            "MongoDB connected:",
+            mongoose.connection.host
+          );
 
-  if (!cached.promise) {
-    cached.promise = mongoose
-      .connect(process.env.MONGODB_URI, {
-        serverSelectionTimeoutMS: 10000,
-      })
-      .then((mongooseInstance) => {
-        console.log(`MongoDB connected: ${mongooseInstance.connection.host}`);
-        return mongooseInstance;
-      })
-      .catch((error) => {
-        cached.promise = null;
-        throw error;
-      });
-  }
+          return mongoose.connection;
+        })
+        .catch((error) => {
+          connectionPromise = null;
+          throw error;
+        });
+    }
 
-  cached.conn = await cached.promise;
-  return cached.conn;
+    return await connectionPromise;
+  } catch (error) {
+    console.error("MongoDB connection error:", error.message);
+    throw error;
+  }
 };
 
 module.exports = connectDB;
